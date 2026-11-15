@@ -30,7 +30,8 @@ def index():
 @app.get("/api/dashboard")
 def dashboard():
     tx = state["transactions"]
-    return {"source": state["source"], "transactions": len(tx), "summary": summary(tx),
+    return {"source": state["source"], "provider": CONFIG["provider"], "model": CONFIG["model"],
+            "transactions": len(tx), "summary": summary(tx),
             "patterns": patterns(tx), "recent": sorted(tx, key=lambda x: x["date"], reverse=True)[:12]}
 
 
