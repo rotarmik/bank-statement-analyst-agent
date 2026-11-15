@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Аналитик выписки</title>
+  <style>
+    :root{font-family:Inter,Arial,sans-serif;color:#17202b;background:#f6f7f9}*{box-sizing:border-box}
+    body{margin:0}main{max-width:1160px;margin:auto;padding:36px 20px 70px}
+    header,.top,.grid{display:flex;gap:20px}header{justify-content:space-between;align-items:center;margin-bottom:28px}
+    h1{font-size:27px;letter-spacing:-.04em;margin:0 0 5px}h2{font-size:17px;margin:0 0 22px}
+    p,.muted{color:#6c7684}.muted{font-size:13px}.top{margin-bottom:20px}.grid{align-items:stretch}
+    .card{background:#fff;border:1px solid #e8ebef;border-radius:16px;padding:24px;box-shadow:0 4px 20px #1b253008}
+    .metric{flex:1}.metric strong{display:block;font-size:28px;margin-top:9px;letter-spacing:-.04em}
+    .wide{flex:1.45}.narrow{flex:1}section{margin-bottom:20px}
+    button,.upload{border:1px solid #d8dfe7;background:white;border-radius:9px;padding:10px 13px;color:#17202b;font:inherit;cursor:pointer}
+    button.primary{background:#185c50;color:#fff;border-color:#185c50}.upload input{display:none}
+    .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .bar-row{display:grid;grid-template-columns:105px 1fr 90px;gap:12px;align-items:center;margin:13px 0;font-size:13px}
+    .track{height:9px;border-radius:9px;background:#edf1f0;overflow:hidden}.fill{height:100%;background:#2c8b78;border-radius:9px}
+    .list{display:grid;gap:0}.item{padding:11px 0;border-top:1px solid #eef0f2;display:flex;justify-content:space-between;gap:12px;font-size:14px}.item:first-child{border-top:0}
+    .chatlog{min-height:145px;max-height:260px;overflow:auto;white-space:pre-line;font-size:14px;line-height:1.5}
+    .message{padding:12px 14px;border-radius:10px;background:#f4f7f6;margin-bottom:10px}.message.user{background:#eef2f8}
+    form{display:flex;gap:8px;margin-top:14px}input[type=text]{flex:1;border:1px solid #d8dfe7;border-radius:9px;padding:11px;font:inherit;min-width:0}
+    details{margin-top:14px;color:#4d5967;font-size:12px}pre{white-space:pre-wrap;word-break:break-word;background:#f5f7f9;padding:12px;border-radius:8px;max-height:220px;overflow:auto}
+    .status{font-size:13px;color:#a13f35;min-height:18px}.check{font-size:12px;color:#6c7684;display:flex;gap:5px;align-items:center;margin-top:10px}
+    @media(max-width:760px){header,.top,.grid{display:block}.card,.metric{margin-bottom:14px}main{padding-top:22px}}
+  </style>
+</head>
+<body><main>
+  <header><div><h1>Аналитик выписки</h1><div class="muted" id="source">Синтетическая выписка</div></div>
+    <div class="actions"><label class="upload">Загрузить CSV/PDF<input id="file" type="file" accept=".csv,.pdf"></label><button id="reset">Демо-данные</button></div></header>
+  <div class="status" id="status"></div>
+  <div class="top"><div class="card metric"><span class="muted">Траты</span><strong id="total">—</strong></div><div class="card metric"><span class="muted">Операций</span><strong id="count">—</strong></div><div class="card metric"><span class="muted">Подписок</span><strong id="subs-count">—</strong></div></div>
+  <div class="grid"><div class="wide"><section class="card"><h2>Категории</h2><div id="categories"></div></section><section class="card"><h2>Динамика по месяцам</h2><div id="months"></div></section><section class="card"><h2>Последние операции</h2><div class="list" id="recent"></div></section></div>
+  <div class="narrow"><section class="card"><h2>Подписки</h2><div class="list" id="subscriptions"></div></section><section class="card"><h2>Проверить</h2><div class="list" id="signals"></div></section>
+  <section class="card"><h2>Вопрос по выписке</h2><div class="chatlog" id="chatlog"><div class="muted">Например: «Сколько потрачено на такси в октябре?»</div></div>
+    <form id="chat"><input type="text" id="question" placeholder="Введите вопрос" autocomplete="off"><button class="primary">Спросить</button></form>
+    <label class="check"><input type="checkbox" id="fault"> Демо: таймаут инструмента</label>
+    <details id="tracebox"><summary>Запрос и расчёт</summary><pre id="trace"></pre></details></section></div></div>
+</main><script>
+const $=id=>document.getElementById(id), rub=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(n))+' ₽';
+function bars(id,data){const entries=Object.entries(data),max=Math.max(1,...entries.map(x=>Number(x[1])));$(id).replaceChildren(...entries.map(([name,value])=>{let row=document.createElement('div');row.className='bar-row';let a=document.createElement('span');a.textContent=name;let track=document.createElement('div');track.className='track';let fill=document.createElement('div');fill.className='fill';fill.style.width=(Number(value)/max*100)+'%';track.append(fill);let b=document.createElement('b');b.textContent=rub(value);row.append(a,track,b);return row}))}
+function item(left,right){let row=document.createElement('div');row.className='item';let a=document.createElement('span'),b=document.createElement('b');a.textContent=left;b.textContent=right;row.append(a,b);return row}
+async function refresh(){let d=await(await fetch('/api/dashboard')).json();$('source').textContent=d.source;$('total').textContent=rub(d.summary.total_rub);$('count').textContent=d.transactions;$('subs-count').textContent=d.patterns.subscriptions.length;bars('categories',d.summary.by_category);bars('months',d.summary.by_month);$('subscriptions').replaceChildren(...(d.patterns.subscriptions.length?d.patterns.subscriptions.map(x=>item(x.merchant,rub(x.amount_rub)+'/мес')):[item('Не найдены','')]));$('signals').replaceChildren(item('Возможные дубли',d.patterns.possible_duplicates.length),item('Аномалии',d.patterns.anomalies.length));$('recent').replaceChildren(...d.recent.map(x=>item(x.date+' · '+x.description,rub(Math.abs(Number(x.amount_rub))))))}
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let fd=new FormData();fd.append('file',f);let r=await fetch('/api/upload',{method:'POST',body:fd}),d=await r.json();$('status').textContent=r.ok?'':(d.detail||'Ошибка загрузки');if(r.ok)refresh()};
+$('reset').onclick=async()=>{await fetch('/api/reset',{method:'POST'});$('status').textContent='';refresh()};
+$('chat').onsubmit=async e=>{e.preventDefault();let q=$('question').value.trim();if(!q)return;let user=document.createElement('div');user.className='message user';user.textContent=q;$('chatlog').append(user);let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,demo_timeout:$('fault').checked})}),d=await r.json();let answer=document.createElement('div');answer.className='message';answer.textContent=d.answer||d.detail||'Ошибка';$('chatlog').append(answer);$('trace').textContent=JSON.stringify(d.trace,null,2);$('tracebox').open=true;$('chatlog').scrollTop=$('chatlog').scrollHeight;$('question').value=''};
+refresh();
+</script></body></html>
