@@ -121,7 +121,7 @@ def summary(transactions: list[dict], category_name: str | None = None,
         by_month[t["date"][:7]] += value
     return {"total_rub": str(sum(by_category.values(), Decimal(0))), "count": len(spending),
             "by_category": {k: str(v) for k, v in sorted(by_category.items())},
-            "by_month": {k: str(v) for k, v in sorted(by_month.items())}}
+            "by_month": {k: str(v) for k, v in sorted(by_month.items())[-36:]}}
 
 
 def patterns(transactions: list[dict]) -> dict:
