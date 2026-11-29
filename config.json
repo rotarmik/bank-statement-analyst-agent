@@ -1,5 +1,5 @@
 {
-  "provider": "openai_compatible",
+  "provider": "scripted",
   "model": "gemma4",
   "max_steps": 4,
   "base_url": "https://ollama.com/v1",

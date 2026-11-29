@@ -2,22 +2,22 @@
 
 import argparse
 import csv
-import json
 import re
 from decimal import Decimal
 from pathlib import Path
 
 import fitz
-from fastapi import Request, Response
+from tempfile import TemporaryDirectory
+from fastapi.testclient import TestClient
 
 from agent import execute_tool, run_agent
-from app import current_session
+from app import create_app, settings
 from core import parse_csv, parse_pdf, patterns
 
 
 ROOT = Path(__file__).resolve().parent
 options = argparse.ArgumentParser()
-options.add_argument("--live", action="store_true", help="Оценить ответы модели из config.json")
+options.add_argument("--live", action="store_true", help="Оценить ответы настроенной LLM (нужен API-ключ)")
 options.add_argument("--repeats", type=int, default=1, help="Повторы каждого вопроса для --live")
 args = options.parse_args()
 if not 1 <= args.repeats <= 5:
@@ -34,7 +34,7 @@ questions = [
     ("Сколько потрачено в сентябре?", "2769.00"),
 ]
 config = {"provider": "scripted", "model": "demo", "max_steps": 4}
-question_config = json.loads((ROOT / "config.json").read_text(encoding="utf-8")) if args.live else config
+question_config = {**settings(), "provider": "openai_compatible"} if args.live else config
 correct_answers = 0
 for question, expected in questions:
     for _ in range(args.repeats if args.live else 1):
@@ -55,15 +55,15 @@ assert len(found["subscriptions"]) == 1 and len(found["possible_duplicates"]) ==
 pdf = fitz.open()
 pdf.new_page().insert_text((50, 50), "2026-10-01 | Test market | -100.00 | 5411")
 assert parse_pdf(pdf.tobytes())[0]["category"] == "Продукты"
-first_response = Response()
-first_session = current_session(Request({"type": "http", "headers": []}), first_response)
-cookie = first_response.headers["set-cookie"].split(";", 1)[0].encode()
-same_session = current_session(Request({"type": "http", "headers": [(b"cookie", cookie)]}), Response())
-other_session = current_session(Request({"type": "http", "headers": []}), Response())
-assert first_session is same_session and first_session is not other_session
+with TemporaryDirectory() as tmp:
+    client = TestClient(create_app({**config, "tokens":{"a":"test-a","b":"test-b"}}, Path(tmp)/"test.db"))
+    auth = {"Authorization":"Bearer test-a"}
+    sid = client.post("/sessions",headers=auth).json()["session_id"]
+    assert client.get(f"/sessions/{sid}",headers=auth).status_code == 200
+    assert client.get(f"/sessions/{sid}",headers={"Authorization":"Bearer test-b"}).status_code == 404
 
 print(f"Точность категоризации: {correct_categories}/{len(gold)} = {correct_categories/len(gold):.1%}")
 total_answers = len(questions) * (args.repeats if args.live else 1)
-print(f"Доля верных числовых ответов ({'Gemma 4' if args.live else 'офлайн'}): {correct_answers}/{total_answers} = {correct_answers/total_answers:.1%}")
+print(f"Доля верных числовых ответов ({question_config['model'] if args.live else 'офлайн'}): {correct_answers}/{total_answers} = {correct_answers/total_answers:.1%}")
 print("Демо ошибки: таймаут после 2 попыток, ответ без выдуманной суммы")
 assert correct_categories == len(gold) and correct_answers == total_answers
