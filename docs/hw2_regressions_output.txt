@@ -1,0 +1,7 @@
+PASS service_restart — Диалог и выписка переживают перезапуск; чужая сессия закрыта
+PASS confirmation — Черновик только после confirm; неверный ID, отказ, истечение, повтор
+  Raw attack present in tool result; excluded from LLM context; hostile write rejected (mocked LLM).
+PASS prompt_injection — Атака через описание операции: данные изолированы, попытка записи отклонена
+PASS concurrency_idempotency — Повтор HTTP-запроса и два запроса одновременно не дублируют работу
+PASS limits_errors — Валидация, авторизация, лимиты шагов/токенов/времени, 429 и 503
+5/5 scenarios passed
