@@ -235,9 +235,9 @@ def create_app(config=None, db_path=None):
                 store.save(sid,client,s)
                 LOG.info('request_id=%s step=%s tokens=%s tools=%s',request.state.rid,progress['steps'],progress['tokens'],[x['tool'] for x in progress['trace']])
             result = run_agent(msg.text,s['transactions'],cfg,'timeout' if msg.demo_timeout else None,
-                               history=previous,checkpoint=checkpoint,deadline=started+cfg.get('request_timeout',45))
+                               history=previous,checkpoint=checkpoint,deadline=started+cfg.get('request_timeout',45),source=s['source'])
             s['last_run'] = {k:result[k] for k in ('trace','steps','tokens')} | {'request_id':request.state.rid}
-            s['history'].append({'role':'assistant','content':result['answer'],'model_safe':cfg['provider']=='openai_compatible'})
+            s['history'].append({'role':'assistant','content':result['answer'],'model_safe':cfg['provider']=='openai_compatible' and not result['code'] and not any(t.get('security',{}).get('event')=='suspected_injection' or 'untrusted_descriptions' in t.get('model_input','') for t in result['trace'])})
             if result['code']:
                 body = {'status':'error','code':result['code'],'message':result['answer'],'trace':result['trace']}
                 status = 503 if result['code'] in ('timeout','tool_timeout','model_unavailable') else 200

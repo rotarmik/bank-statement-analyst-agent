@@ -1,7 +1,9 @@
 services:
   agent:
     build: .
-    env_file: .env
+    env_file:
+      - .env.example
+      - .env
     environment:
       DB_PATH: /app/data/sessions.sqlite3
     ports:
