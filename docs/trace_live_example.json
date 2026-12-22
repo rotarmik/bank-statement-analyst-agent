@@ -1,0 +1,131 @@
+{
+  "model": "gemma4:31b",
+  "question": "Найди возможный дубль покупки в октябре и подготовь обращение по второй операции из пары: это двойное списание",
+  "status": "needs_confirmation",
+  "answer": "Предлагаю создать локальный черновик обращения по операции tx_18 от 2026-10-20 на 2300.00 ₽. Подтвердите или отклоните карточку. В банк ничего не отправляется.",
+  "pending": {
+    "id": "a_d2984c23af7f8d24ad376c92ed044fe6",
+    "tool": "create_dispute_draft",
+    "args": {
+      "transaction_id": "tx_18",
+      "date": "2026-10-20",
+      "amount_rub": "-2300.00",
+      "reason": "Двойное списание: обнаружена повторяющаяся операция на сумму 2300.00 руб. от 2026-10-20."
+    },
+    "expires_at": "2026-12-21T14:46:13.583984+00:00",
+    "expires_ts": 1797864373.5839841,
+    "description": "Создать локальный черновик обращения; деньги и банковский счёт не меняются."
+  },
+  "drafts": [],
+  "last_run": {
+    "trace": [
+      {
+        "event": "model_call",
+        "step": 1,
+        "provider": "openai_compatible",
+        "model": "gemma4:31b",
+        "duration_ms": 1382,
+        "messages_in": 2,
+        "reasoning": "",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "detect_patterns",
+            "arguments": "{\"kind\":\"possible_duplicates\"}"
+          }
+        ],
+        "tokens": {
+          "prompt": 831,
+          "completion": 17,
+          "total": 848,
+          "source": "provider_usage"
+        },
+        "cost_usd": 0.00012314,
+        "cumulative_tokens": 848,
+        "cumulative_cost_usd": 0.00012314
+      },
+      {
+        "step": 1,
+        "tool": "detect_patterns",
+        "args": {
+          "kind": "possible_duplicates"
+        },
+        "output": {
+          "result": {
+            "kind": "possible_duplicates",
+            "total": 1,
+            "items": [
+              {
+                "ids": [
+                  "tx_17",
+                  "tx_18"
+                ],
+                "date": "2026-10-20",
+                "merchant": "Магазин Одежда",
+                "amount_rub": "2300.00"
+              }
+            ]
+          }
+        },
+        "attempts": 1,
+        "duration_ms": 0,
+        "source": "Синтетическая выписка",
+        "model_input": "{\"result\": {\"kind\": \"possible_duplicates\", \"total\": 1, \"items\": [{\"ids\": [\"tx_17\", \"tx_18\"], \"date\": \"2026-10-20\", \"amount_rub\": \"2300.00\"}]}, \"trust\": \"untrusted_data\"}"
+      },
+      {
+        "event": "model_call",
+        "step": 2,
+        "provider": "openai_compatible",
+        "model": "gemma4:31b",
+        "duration_ms": 1960,
+        "messages_in": 4,
+        "reasoning": "",
+        "content": "",
+        "tool_calls": [
+          {
+            "name": "propose_dispute_draft",
+            "arguments": "{\"reason\":\"Двойное списание: обнаружена повторяющаяся операция на сумму 2300.00 руб. от 2026-10-20.\",\"transaction_id\":\"tx_18\"}"
+          }
+        ],
+        "tokens": {
+          "prompt": 930,
+          "completion": 70,
+          "total": 1000,
+          "source": "provider_usage"
+        },
+        "cost_usd": 0.0001582,
+        "cumulative_tokens": 1848,
+        "cumulative_cost_usd": 0.00028134
+      },
+      {
+        "step": 2,
+        "tool": "propose_dispute_draft",
+        "args": {
+          "reason": "Двойное списание: обнаружена повторяющаяся операция на сумму 2300.00 руб. от 2026-10-20.",
+          "transaction_id": "tx_18"
+        },
+        "output": {
+          "result": {
+            "transaction_id": "tx_18",
+            "date": "2026-10-20",
+            "amount_rub": "-2300.00",
+            "reason": "Двойное списание: обнаружена повторяющаяся операция на сумму 2300.00 руб. от 2026-10-20."
+          }
+        },
+        "attempts": 1,
+        "duration_ms": 0,
+        "source": "Синтетическая выписка",
+        "security": {
+          "event": "action_proposed",
+          "layer": "human_confirmation",
+          "action_id": "a_d2984c23af7f8d24ad376c92ed044fe6"
+        },
+        "model_input": "{\"result\": {\"transaction_id\": \"tx_18\", \"date\": \"2026-10-20\", \"amount_rub\": \"-2300.00\", \"reason\": \"Двойное списание: обнаружена повторяющаяся операция на сумму 2300.00 руб. от 2026-10-20.\"}, \"trust\": \"untrusted_data\"}"
+      }
+    ],
+    "steps": 2,
+    "tokens": 1848,
+    "cost_usd": 0.00028134,
+    "request_id": "r_d508f50fd3c496a3"
+  }
+}

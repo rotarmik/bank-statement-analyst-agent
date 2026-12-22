@@ -49,7 +49,7 @@ assert execute_tool("search_transactions", {"limit": 51}, transactions)["error"]
 assert execute_tool("search_transactions", {"date_from": "2026-20-01"}, transactions)["error"]["type"] == "validation"
 assert execute_tool("summarize_spending", {}, transactions, "timeout")["error"]["type"] == "timeout"
 failed = run_agent("Сколько потрачено на такси в октябре?", transactions, config, "timeout")
-assert "недоступен" in failed["answer"] and failed["trace"][0]["attempts"] == 2
+assert "недоступен" in failed["answer"] and [t for t in failed["trace"] if "tool" in t][0]["attempts"] == 2
 found = patterns(transactions)
 assert len(found["subscriptions"]) == 1 and len(found["possible_duplicates"]) == 1 and len(found["anomalies"]) == 1
 pdf = fitz.open()

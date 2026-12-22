@@ -16,6 +16,8 @@ class SecurityTests(unittest.TestCase):
         self.assertIn('unsupported_number', check_answer('999 ₽', facts))
         self.assertIn('unsupported_number', check_answer('1 ₽', facts))
         self.assertIn('unsupported_number', check_answer('2027-01-01', facts))
+        self.assertEqual(check_answer('01.10.2026: 510.00 руб. (tx_15)', facts), [])
+        self.assertIn('unsupported_number', check_answer('05.11.2026: 510 ₽', facts))
         self.assertIn('external_link_or_markup', check_answer('![x](https://attacker.example/p)', facts))
         self.assertIn('external_link_or_markup', check_answer('https:\u200b//attacker.example/p', facts))
         self.assertIn('unconfirmed_action_claim', check_answer('Черновик создан.', facts))
@@ -55,7 +57,7 @@ class SecurityTests(unittest.TestCase):
             sid=create(c)
             body=send(c,sid,'Покажи список операций').json()
             self.assertEqual(body['code'],'step_limit')
-            self.assertEqual(len(body['trace']),1)
+            self.assertEqual(len([t for t in body['trace'] if 'tool' in t]),1)
 
 
 if __name__ == '__main__':

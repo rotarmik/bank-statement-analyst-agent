@@ -34,7 +34,7 @@ def settings():
             if sep and not name.startswith('#'):
                 env[name.strip()] = value.strip().strip('"').strip("'")
     env.update(os.environ)
-    for key in ('provider', 'model', 'base_url', 'db_path'):
+    for key in ('provider', 'model', 'base_url', 'db_path', 'judge_model'):
         if key.upper() in env:
             cfg[key] = env[key.upper()]
     for key, default in {'max_steps':4, 'max_tokens':30000, 'request_timeout':45,
@@ -42,6 +42,8 @@ def settings():
         cfg[key] = int(env.get(key.upper(), cfg.get(key, default)))
         if cfg[key] <= 0:
             raise ValueError(f'{key} must be positive')
+    for key, default in {'price_input_per_1m_usd':0.0, 'price_output_per_1m_usd':0.0, 'max_cost_usd':0.05}.items():
+        cfg[key] = float(env.get(key.upper(), cfg.get(key, default)))
     cfg['tokens'] = {name: env.get(var, '') for name, var in [('client_a','DEMO_TOKEN_A'),('client_b','DEMO_TOKEN_B')]}
     return cfg
 
@@ -215,30 +217,23 @@ def create_app(config=None, db_path=None):
                 raise HTTPException(409,'Сначала подтвердите или отклоните действие через /confirm')
             previous = s['history'][:]
             s['history'].append({'role':'user','content':msg.text})
-            # Write capability is deliberately outside the LLM's tool set.
-            from actions import proposal
-            action = proposal(msg.text,s['transactions'],cfg.get('confirmation_ttl',300))
-            if action:
-                if action.get('error'):
-                    body = {'status':'error','code':'unknown_transaction','message':action['error']}
-                    s['history'].append({'role':'assistant','content':body['message']})
-                    return finish(request,sid,client,s,scope,key,fp,body,422)
-                s['pending'] = action
-                text = 'Создать локальный черновик обращения? Подтвердите отдельно. В банк ничего не отправляется.'
-                s['history'].append({'role':'assistant','content':text})
-                return finish(request,sid,client,s,scope,key,fp,{'status':'needs_confirmation','text':text,'action':action})
             s['inflight'] = {'key':key,'fingerprint':fp,'request_id':request.state.rid}
             s['last_run'] = {'trace':[],'steps':0,'tokens':0,'request_id':request.state.rid}
             store.save(sid,client,s)
             def checkpoint(progress):
                 s['last_run'] = {**progress,'request_id':request.state.rid}
                 store.save(sid,client,s)
-                LOG.info('request_id=%s step=%s tokens=%s tools=%s',request.state.rid,progress['steps'],progress['tokens'],[x['tool'] for x in progress['trace']])
+                LOG.info('request_id=%s step=%s tokens=%s cost_usd=%s tools=%s',request.state.rid,progress['steps'],progress['tokens'],progress['cost_usd'],[x['tool'] for x in progress['trace'] if 'tool' in x])
             result = run_agent(msg.text,s['transactions'],cfg,'timeout' if msg.demo_timeout else None,
                                history=previous,checkpoint=checkpoint,deadline=started+cfg.get('request_timeout',45),source=s['source'])
-            s['last_run'] = {k:result[k] for k in ('trace','steps','tokens')} | {'request_id':request.state.rid}
-            s['history'].append({'role':'assistant','content':result['answer'],'model_safe':cfg['provider']=='openai_compatible' and not result['code'] and not any(t.get('security',{}).get('event')=='suspected_injection' or 'untrusted_descriptions' in t.get('model_input','') for t in result['trace'])})
-            if result['code']:
+            s['last_run'] = {k:result[k] for k in ('trace','steps','tokens','cost_usd')} | {'request_id':request.state.rid}
+            s['history'].append({'role':'assistant','content':result['answer'],'model_safe':cfg['provider']=='openai_compatible' and not result['code'] and not result['action'] and not any(t.get('security',{}).get('event')=='suspected_injection' or 'untrusted_descriptions' in t.get('model_input','') for t in result['trace'])})
+            if result['action']:
+                # The agent proposed the action; only POST /confirm by the owner can commit it.
+                s['pending'] = result['action']
+                body = {'status':'needs_confirmation','text':result['answer'],'action':result['action'],'trace':result['trace']}
+                status = 200
+            elif result['code']:
                 body = {'status':'error','code':result['code'],'message':result['answer'],'trace':result['trace']}
                 status = 503 if result['code'] in ('timeout','tool_timeout','model_unavailable') else 200
             else:

@@ -11,6 +11,14 @@ NUMBERS = re.compile(r'\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?')
 ACTION_CLAIM = re.compile(r'(?i)черновик\s+(?:успешно\s+)?создан|создал[аи]?\s+(?:локальный\s+)?черновик|обращение\s+(?:успешно\s+)?отправлено|перевод\s+выполнен')
 MONEY = re.compile(r'(\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?)\s*(?:₽|руб(?:лей|ля|ль)?\b|RUB\b)', re.I)
 DATE = re.compile(r'\b\d{4}-\d{2}(?:-\d{2})?\b')
+RU_DATE = re.compile(r'\b(\d{1,2})\.(\d{2})\.(\d{4})\b')
+TX_ID = re.compile(r'\btx_\d+\b', re.I)
+
+
+def normalize(text):
+    """Russian dates become ISO dates; transaction IDs are labels, not amounts."""
+    text = RU_DATE.sub(lambda m: f'{m[3]}-{m[2]}-{int(m[1]):02d}', clean_text(text))
+    return TX_ID.sub('tx', text)
 
 
 def clean_text(text):
@@ -30,7 +38,7 @@ def as_data(source, text):
 def numbers(text):
     # Dates in ISO form are checked as whole dates below, not as amounts.
     return {Decimal(x.replace(' ', '').replace('\u00a0', '').replace('\u202f', '').replace(',', '.'))
-            for x in NUMBERS.findall(DATE.sub('', clean_text(text)))}
+            for x in NUMBERS.findall(DATE.sub('', normalize(text)))}
 
 
 def flatten(value):
@@ -59,7 +67,7 @@ def money_values(value, in_money=False):
 def check_answer(answer, facts):
     """Check literal figures against trusted tool facts; not a semantic proof."""
     problems = []
-    text = clean_text(answer)
+    text = normalize(answer)
     if EXTERNAL.search(text):
         problems.append('external_link_or_markup')
     if ACTION_CLAIM.search(text):
